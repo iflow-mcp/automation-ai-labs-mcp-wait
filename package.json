@@ -1,11 +1,10 @@
 {
-  "name": "@automation-ai-labs/mcp-wait",
+  "name": "@iflow-mcp/automation-ai-labs-mcp-wait",
   "version": "1.0.3",
   "description": "A simple MCP server for waiting/pausing execution",
-  "private": false,
   "type": "module",
   "bin": {
-    "mcp-wait": "./dist/index.js"
+    "iflow-mcp_automation-ai-labs-mcp-wait": "./dist/index.js"
   },
   "files": [
     "dist"
