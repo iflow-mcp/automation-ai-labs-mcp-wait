@@ -1,0 +1,1 @@
+{"serverConfig": "{\"mcpServers\":{\"automation-ai-labs-mcp-wait\":{\"command\":\"npx\",\"args\":[\"-y\",\"@iflow-mcp/automation-ai-labs-mcp-wait\",\"--transport\",\"stdio\"],\"values\":{}}}}"}

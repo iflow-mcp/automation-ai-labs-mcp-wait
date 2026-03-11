@@ -1,69 +1,93 @@
 #!/usr/bin/env node
 
-import { FastMCP } from "fastmcp";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-// Explicitly import Node.js process module
-import * as process from "process";
 
 // Create the MCP server
-const server = new FastMCP({
-  name: "MCP-Wait",
-  version: "1.0.0",
-  // FastMCP doesn't support description in ServerOptions
-});
+const server = new Server(
+  {
+    name: "MCP-Wait",
+    version: "1.0.0",
+  },
+  {
+    capabilities: {
+      tools: {},
+    },
+  }
+);
 
 // Helper function for waiting
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-// Add the wait tool
-server.addTool({
-  name: "wait",
-  description: "Wait for a specified number of seconds, useful for waiting for other tasks to finish",
-  parameters: z.object({
-    seconds: z.number().min(0).max(30000).describe("The number of seconds to wait (0-30000)"),
-  }),
-  execute: async (args, { reportProgress }) => {
-    const { seconds } = args;
-    const ms = seconds * 1000;
-
-    console.log(`Waiting for ${seconds} seconds...`);
-
-    // Report progress in 10% increments
-    const interval = ms / 10;
-
-    for (let i = 0; i < 10; i++) {
-      await sleep(interval);
-      reportProgress({
-        progress: (i + 1) * 10,
-        total: 100,
-      });
-    }
-
-    return `Waited for ${seconds} seconds successfully.`;
-  },
+// List tools handler
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+  return {
+    tools: [
+      {
+        name: "wait",
+        description: "Wait for a specified number of seconds, useful for waiting for other tasks to finish",
+        inputSchema: {
+          type: "object",
+          properties: {
+            seconds: {
+              type: "number",
+              description: "The number of seconds to wait (0-30000)",
+              minimum: 0,
+              maximum: 30000,
+            },
+          },
+          required: ["seconds"],
+        },
+      },
+    ],
+  };
 });
 
-// Start the server with different transport options based on environment
-const transportType = process.env.TRANSPORT_TYPE || "stdio";
+// Call tool handler
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
 
-if (transportType === "sse") {
-  // Start the server with SSE support if specified
-  server.start({
-    transportType: "sse",
-    sse: {
-      endpoint: "/sse",
-      port: parseInt(process.env.PORT || "8080"),
-    },
-  });
+  if (name === "wait") {
+    const seconds = args?.seconds as number;
+    
+    if (typeof seconds !== "number" || seconds < 0 || seconds > 30000) {
+      throw new Error("Invalid seconds value. Must be a number between 0 and 30000.");
+    }
 
-  console.log(`MCP-Wait server started with SSE on port ${process.env.PORT || "8080"}`);
-} else {
-  // Default to stdio for CLI usage
-  server.start({
-    transportType: "stdio",
-  });
+    const ms = seconds * 1000;
+    console.error(`Waiting for ${seconds} seconds...`);
 
-  console.log("MCP-Wait server started with stdio transport");
-} 
+    // Simple wait without progress reporting
+    await sleep(ms);
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Waited for ${seconds} seconds successfully.`,
+        },
+      ],
+    };
+  }
+
+  throw new Error(`Unknown tool: ${name}`);
+});
+
+// Start the server
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error("MCP-Wait server started with stdio transport");
+}
+
+main().catch((error) => {
+  console.error("Server error:", error);
+  process.exit(1);
+});
